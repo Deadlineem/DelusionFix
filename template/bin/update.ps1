@@ -8,7 +8,7 @@ $Repo       = "DelusionalWizard/DelusionFix"
 $GameRoot   = Split-Path -Parent $PSScriptRoot          # bin\ -> game root
 $VersionFile = Join-Path $GameRoot "DelusionVersion.txt"
 
-# Files we never overwrite from the zip — remove series-s.cmd & series-x.cmd when adding to the main source so these two files will update if you ever make changes
+# Files we never overwrite from the zip
 $ExcludeNames = @("series-s.cmd", "series-x.cmd", "options.ini", "DelusionVersion.txt")
 
 # Variant definitions: key -> (display name, asset name)
@@ -53,7 +53,20 @@ try {
 Write-Host "Latest version on GitHub: $LatestVersion"
 
 # ------------------------------------------------------------------
-# 3. Decide whether we need to prompt for a variant
+# 3. Version check FIRST - nothing to do? Exit before any prompting.
+# ------------------------------------------------------------------
+$VersionIsNewer = [version]$LatestVersion -gt [version]$LocalVersion
+if (-not $VersionIsNewer) {
+    Write-Host "Already up to date ($LocalVersion)."
+    # Keep the variant line in sync if we have one; don't prompt.
+    if ($LocalVariant) {
+        Set-Content -Path $VersionFile -Value @($LocalVersion, $LocalVariant) -NoNewline
+    }
+    exit 0
+}
+
+# ------------------------------------------------------------------
+# 4. A newer version exists - now decide the variant
 # ------------------------------------------------------------------
 $NeedPrompt = $FirstRun -or $Prompt -or (-not $LocalVariant) -or (-not $Variants.ContainsKey($LocalVariant))
 
@@ -67,16 +80,6 @@ if ($NeedPrompt) {
     } until ($choice -in @("1","2"))
     $LocalVariant = switch ($choice) { "1" { "full" } "2" { "8gb" } }
     Write-Host "Selected variant: $LocalVariant"
-}
-
-# ------------------------------------------------------------------
-# 4. Nothing to do?
-# ------------------------------------------------------------------
-$VersionIsNewer = [version]$LatestVersion -gt [version]$LocalVersion
-if (-not $VersionIsNewer) {
-    Write-Host "Already up to date ($LocalVersion, variant $LocalVariant)."
-    Set-Content -Path $VersionFile -Value @($LocalVersion, $LocalVariant) -NoNewline
-    exit 0
 }
 
 # ------------------------------------------------------------------
