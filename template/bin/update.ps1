@@ -27,9 +27,17 @@ $LocalVariant = $null
 if ($FirstRun) {
     Write-Host "DelusionVersion.txt not found - treating as first run."
 } else {
-    $lines = @(Get-Content $VersionFile)
-    $LocalVersion = $lines[0].Trim()
-    if ($lines.Count -ge 2) { $LocalVariant = $lines[1].Trim() }
+    $raw = (Get-Content $VersionFile -Raw).Trim()
+
+    # Tolerate both "1.7.2`n8gb" and legacy "1.7.28gb" (suffix match on known variants)
+    foreach ($v in $Variants.Keys) {
+        if ($raw -match "(?i)$([regex]::Escape($v))$") {
+            $LocalVariant = $v
+            $raw = $raw.Substring(0, $raw.Length - $v.Length).Trim()
+            break
+        }
+    }
+    $LocalVersion = ($raw -split '\s+')[0]
     Write-Host "Local version: $LocalVersion (variant: $(if ($LocalVariant) { $LocalVariant } else { 'unknown' }))"
 }
 
@@ -60,7 +68,7 @@ if (-not $VersionIsNewer) {
     Write-Host "Already up to date ($LocalVersion)."
     # Keep the variant line in sync if we have one; don't prompt.
     if ($LocalVariant) {
-        Set-Content -Path $VersionFile -Value @($LocalVersion, $LocalVariant) -NoNewline
+        Set-Content -Path $VersionFile -Value "$LocalVersion`n$LocalVariant" -NoNewline
     }
     exit 0
 }
@@ -139,5 +147,5 @@ Remove-Item -Path $ZipPath -Force
 # ------------------------------------------------------------------
 # 7. Record version + variant
 # ------------------------------------------------------------------
-Set-Content -Path $VersionFile -Value @($LatestVersion, $LocalVariant) -NoNewline
+Set-Content -Path $VersionFile -Value "$LatestVersion`n$LocalVariant" -NoNewline
 Write-Host "Version file updated to $LatestVersion ($LocalVariant)."
